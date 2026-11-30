@@ -1,31 +1,24 @@
 version: 2
 updates:
-  # JavaScript/TypeScript deps in the Electron app
   - package-ecosystem: npm
     directory: /app
     schedule:
       interval: weekly
-      day: monday
-      time: '09:00'
-      timezone: America/Los_Angeles
     open-pull-requests-limit: 5
     groups:
       security:
         applies-to: security-updates
-        patterns:
-          - '*'
+        patterns: ["*"]
       minor-and-patch:
         applies-to: version-updates
-        patterns:
-          - '*'
-        update-types:
-          - minor
-          - patch
+        patterns: ["*"]
+        update-types: [minor, patch]
     ignore:
-      # Typescript 4.5 is pinned intentionally — upgrade is a scoped project
-      - dependency-name: 'typescript'
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+      # TypeScript stays pinned, because its upgrade is a separate project.
+      - dependency-name: typescript
 
-  # The harnessless CLI keeps its own npm lockfile
   - package-ecosystem: npm
     directory: /app/harnessless
     schedule:
@@ -33,20 +26,44 @@ updates:
     groups:
       security:
         applies-to: security-updates
-        patterns:
-          - '*'
-      all:
+        patterns: ["*"]
+      minor-and-patch:
         applies-to: version-updates
-        patterns:
-          - '*'
+        patterns: ["*"]
+        update-types: [minor, patch]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
 
-  # GitHub Actions versions
+  - package-ecosystem: docker
+    directory: /docker
+    schedule:
+      interval: weekly
+    groups:
+      security:
+        applies-to: security-updates
+        patterns: ["*"]
+      minor-and-patch:
+        applies-to: version-updates
+        patterns: ["*"]
+        update-types: [minor, patch]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
     open-pull-requests-limit: 3
     groups:
-      actions:
-        patterns:
-          - '*'
+      security:
+        applies-to: security-updates
+        patterns: ["*"]
+      minor-and-patch:
+        applies-to: version-updates
+        patterns: ["*"]
+        update-types: [minor, patch]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]

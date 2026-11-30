@@ -216,10 +216,10 @@ pyproject.toml config. `pytest --cov=agent` runs in CI.
 
 ## Dependabot
 
-`.github/dependabot.yml` opens grouped weekly PRs for JS and pip deps
-(`npm` in `/app`, `pip` in `/app/python`), plus monthly GitHub
-Actions version bumps. Grouped by electron / react / testing / eslint
-so we don't get 12 PRs for one ecosystem update.
+`.github/dependabot.yml` opens weekly PRs for `npm` in `/app` and
+`/app/harnessless`, `docker` in `/docker`, and GitHub Actions. Each
+entry has one group for security updates and one for minor and patch
+updates. Major version updates are ignored, except security updates.
 
 ## CODEOWNERS
 
