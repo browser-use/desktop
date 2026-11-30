@@ -468,6 +468,29 @@ jobs:
           WINDOWS_SIGN_WITH_PARAMS: ${{ secrets.WINDOWS_SIGN_WITH_PARAMS }}
         run: yarn run make -- --platform=win32 --arch=x64
 
+      # A packaged app that crashes at start must not reach the update feed.
+      - name: Start the packaged Windows app
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem 'app/out/*-win32-x64/*.exe' | Where-Object Name -notmatch 'squirrel|update' | Select-Object -First 1
+          if (-not $exe) {
+            Write-Error 'No packaged Windows executable found under app/out'
+            exit 1
+          }
+          $profileDir = Join-Path $env:RUNNER_TEMP 'start-test-profile'
+          $proc = Start-Process -FilePath $exe.FullName -ArgumentList "--user-data-dir=$profileDir" -PassThru
+          Start-Sleep -Seconds 30
+          if ($proc.HasExited) {
+            Write-Error "The packaged app exited within 30 seconds with code $($proc.ExitCode)"
+            exit 1
+          }
+          taskkill /PID $proc.Id /T /F | Out-Null
+          if (-not (Test-Path $profileDir)) {
+            Write-Error "The packaged app did not create its profile at $profileDir"
+            exit 1
+          }
+          "The packaged app ran for 30 seconds: $($exe.Name)"
+
       - name: Collect Windows release assets
         shell: pwsh
         run: |
