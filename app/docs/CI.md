@@ -220,6 +220,7 @@ pyproject.toml config. `pytest --cov=agent` runs in CI.
 `/app/harnessless`, `docker` in `/docker`, and GitHub Actions. Each
 entry has one group for security updates and one for minor and patch
 updates. Major version updates are ignored, except security updates.
+`typescript` in `/app` is pinned and gets no update.
 
 ## CODEOWNERS
 
