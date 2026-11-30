@@ -485,7 +485,12 @@ jobs:
             Write-Error "The packaged app exited within 30 seconds with code $($proc.ExitCode)"
             exit 1
           }
+          $renderer = Get-CimInstance Win32_Process -Filter "Name = '$($exe.Name)'" | Where-Object CommandLine -match '--type=renderer'
           taskkill /PID $proc.Id /T /F | Out-Null
+          if (-not $renderer) {
+            Write-Error 'The packaged app has no live renderer process after 30 seconds'
+            exit 1
+          }
           $log = Get-Content (Join-Path $profileDir 'logs/app.log') -Raw -ErrorAction SilentlyContinue
           if ($log -notmatch 'did-finish-load' -or $log -match 'uncaughtException|render-process-gone|did-fail-load') {
             Write-Error "The packaged app did not load its first window. app.log: $log"
