@@ -487,7 +487,7 @@ jobs:
           }
           taskkill /PID $proc.Id /T /F | Out-Null
           $log = Get-Content (Join-Path $profileDir 'logs/app.log') -Raw -ErrorAction SilentlyContinue
-          if ($log -notmatch 'did-finish-load' -or $log -match 'render-process-gone|did-fail-load') {
+          if ($log -notmatch 'did-finish-load' -or $log -match 'uncaughtException|render-process-gone|did-fail-load') {
             Write-Error "The packaged app did not load its first window. app.log: $log"
             exit 1
           }
