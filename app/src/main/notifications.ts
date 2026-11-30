@@ -67,6 +67,11 @@ export function sendSessionNotification(opts: {
   });
 
   notif.on('close', () => active.delete(notif));
+  // Electron 42 reports an unsigned macOS app here, because UNNotification needs a code signature.
+  notif.on('failed', (_event, error) => {
+    mainLogger.warn('notifications.failed', { sessionId: opts.sessionId, error });
+    active.delete(notif);
+  });
   notif.show();
 
   mainLogger.info('notifications.sent', {

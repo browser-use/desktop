@@ -9,7 +9,7 @@ const { appOn, browserWindowState, logger, notifications, notificationHandlers, 
   };
   const appOn = vi.fn();
   const notifications: MockNotification[] = [];
-  const notificationHandlers = new Map<string, () => void>();
+  const notificationHandlers = new Map<string, (...args: unknown[]) => void>();
   const browserWindowState = {
     focusedWindow: null as MockWindow | null,
     allWindows: [] as MockWindow[],
@@ -43,7 +43,7 @@ const { appOn, browserWindowState, logger, notifications, notificationHandlers, 
   class MockNotification {
     static supported = true;
     show = vi.fn();
-    on = vi.fn((event: string, handler: () => void) => {
+    on = vi.fn((event: string, handler: (...args: unknown[]) => void) => {
       notificationHandlers.set(event, handler);
     });
 
@@ -155,5 +155,22 @@ describe('sendSessionNotification', () => {
       sound: 'default',
     });
     expect(notifications[0].show).toHaveBeenCalled();
+  });
+
+  test('logs a notification that the system fails to show', async () => {
+    const { sendSessionNotification } = await importNotifications();
+
+    sendSessionNotification({
+      title: 'Session done',
+      body: 'done',
+      sessionId: 's1',
+      shellWindow: null,
+    });
+    notificationHandlers.get('failed')?.({}, 'not code-signed');
+
+    expect(logger.warn).toHaveBeenCalledWith('notifications.failed', {
+      sessionId: 's1',
+      error: 'not code-signed',
+    });
   });
 });
