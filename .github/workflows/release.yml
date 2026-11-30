@@ -485,8 +485,8 @@ jobs:
             Write-Error "The packaged app exited within 30 seconds with code $($proc.ExitCode)"
             exit 1
           }
-          taskkill /PID $proc.Id /T /F | Out-Null
           $log = Get-Content (Join-Path $profileDir 'logs/app.log') -Raw -ErrorAction SilentlyContinue
+          taskkill /PID $proc.Id /T /F | Out-Null
           if ($log -notmatch 'did-finish-load' -or $log -match 'uncaughtException|render-process-gone|did-fail-load') {
             Write-Error "The packaged app did not load its first window. app.log: $log"
             exit 1
