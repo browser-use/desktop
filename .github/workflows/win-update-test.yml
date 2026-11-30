@@ -1,0 +1,190 @@
+name: Windows update test (temporary)
+
+# Temporary test of the Squirrel.Windows update from v0.0.31 to a candidate build through a local copy of the update feed.
+on:
+  push:
+    branches: [test/win-update-0.0.32]
+
+permissions:
+  contents: read
+
+env:
+  OLD_TAG: v0.0.31
+  CANDIDATE_TAG: v0.0.0-dev-46362330791
+  CANDIDATE_VERSION: 0.0.32
+
+jobs:
+  update:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Download the released installer and the candidate feed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force t/old, t/feed, t/logs | Out-Null
+          gh release download $env:OLD_TAG -R $env:GITHUB_REPOSITORY -p 'Browser-Use-Setup.exe' -D t/old
+          if ($LASTEXITCODE) { exit 1 }
+          gh release download $env:CANDIDATE_TAG -R $env:GITHUB_REPOSITORY -p 'RELEASES' -p '*.nupkg' -D t/feed
+          if ($LASTEXITCODE) { exit 1 }
+          Get-ChildItem t/old, t/feed | Format-Table Name, Length
+          Get-AuthenticodeSignature t/old/Browser-Use-Setup.exe | Format-List Status, SignerCertificate
+
+      - name: Install v0.0.31 and let it create a profile
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = Join-Path $env:LOCALAPPDATA 'browser_use_desktop'
+          Start-Process -FilePath t/old/Browser-Use-Setup.exe -ArgumentList '--silent' -Wait
+          Start-Sleep -Seconds 20
+          Get-ChildItem $root | Format-Table Name
+          $oldExe = Join-Path $root 'app-0.0.31/browser-use-desktop.exe'
+          if (-not (Test-Path $oldExe)) { Write-Error "v0.0.31 is not installed at $oldExe"; exit 1 }
+          if (-not (Get-Process browser-use-desktop -ErrorAction SilentlyContinue)) { Start-Process -FilePath $oldExe }
+          Start-Sleep -Seconds 40
+          taskkill /IM browser-use-desktop.exe /T /F | Out-Null
+          Start-Sleep -Seconds 5
+          $db = Get-ChildItem $env:APPDATA -Recurse -Depth 2 -Filter sessions.db | Select-Object -First 1
+          if (-not $db) { Write-Error 'v0.0.31 did not create sessions.db'; exit 1 }
+          $profileDir = $db.DirectoryName
+          "PROFILE_DIR=$profileDir" >> $env:GITHUB_ENV
+          "APP_ROOT=$root" >> $env:GITHUB_ENV
+          Get-ChildItem $profileDir | Format-Table Name, Length
+          $account = Join-Path $profileDir 'account.json'
+          if (-not (Test-Path $account)) { Write-Error 'v0.0.31 did not create account.json'; exit 1 }
+          (Get-FileHash $account -Algorithm SHA256).Hash | Set-Content t/account.sha256
+          @'
+          import sqlite3, sys
+          c = sqlite3.connect(sys.argv[1])
+          c.execute("insert into sessions(id,prompt,status,created_at,updated_at) values ('fx-marker-1','marker prompt 0.0.31','stopped',1764480000000,1764480000000)")
+          c.commit()
+          print("before update: user_version", c.execute("pragma user_version").fetchone()[0], "rows", c.execute("select id,prompt,status from sessions").fetchall())
+          '@ | Set-Content t/insert.py
+          python -I t/insert.py $db.FullName
+          if ($LASTEXITCODE) { exit 1 }
+          Copy-Item (Join-Path $profileDir 'logs/app.log') t/logs/app-1-first-run-0.0.31.log
+          exit 0
+
+      - name: Serve the candidate as the update feed of github.com
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $openssl = 'C:\Program Files\Git\usr\bin\openssl.exe'
+          & $openssl req -x509 -newkey rsa:2048 -nodes -keyout t/k.pem -out t/c.crt -days 2 -subj '/CN=github.com' -addext 'subjectAltName=DNS:github.com' 2>$null
+          if ($LASTEXITCODE) { exit 1 }
+          Import-Certificate -FilePath t/c.crt -CertStoreLocation Cert:\LocalMachine\Root | Out-Null
+          @'
+          import http.server, ssl, os, sys
+          FEED = os.path.abspath("t/feed")
+          PREFIX = "/browser-use/desktop/releases/latest/download/"
+          class H(http.server.BaseHTTPRequestHandler):
+              def do_GET(self):
+                  path = self.path.split("?")[0]
+                  f = os.path.join(FEED, os.path.basename(path)) if path.startswith(PREFIX) else None
+                  if not f or not os.path.isfile(f):
+                      self.send_response(404); self.end_headers(); return
+                  self.send_response(200)
+                  self.send_header("Content-Length", str(os.path.getsize(f)))
+                  self.send_header("Content-Type", "application/octet-stream")
+                  self.end_headers()
+                  with open(f, "rb") as fh:
+                      while True:
+                          b = fh.read(1 << 20)
+                          if not b: break
+                          self.wfile.write(b)
+              def log_message(self, fmt, *a):
+                  with open("t/logs/feed-server.log", "a") as lf: lf.write((fmt % a) + "\n")
+          srv = http.server.ThreadingHTTPServer(("127.0.0.1", 443), H)
+          ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER); ctx.load_cert_chain("t/c.crt", "t/k.pem")
+          srv.socket = ctx.wrap_socket(srv.socket, server_side=True)
+          srv.serve_forever()
+          '@ | Set-Content t/server.py
+          Start-Process -FilePath python -ArgumentList '-I', 't/server.py' -WindowStyle Hidden
+          Add-Content -Path "$env:SystemRoot\System32\drivers\etc\hosts" -Value "`n127.0.0.1 github.com"
+          ipconfig /flushdns | Out-Null
+          Start-Sleep -Seconds 3
+          $releases = curl.exe -sS https://github.com/browser-use/desktop/releases/latest/download/RELEASES
+          if ($LASTEXITCODE -or "$releases" -notmatch [regex]::Escape("$env:CANDIDATE_VERSION-full.nupkg")) { Write-Error "The local feed does not serve the candidate: $releases"; exit 1 }
+          "The local feed serves: $releases"
+
+      - name: Start v0.0.31 and wait for the update
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $log = Join-Path $env:PROFILE_DIR 'logs/app.log'
+          $before = (Get-Content $log).Count
+          Start-Process -FilePath (Join-Path $env:APP_ROOT 'app-0.0.31/browser-use-desktop.exe')
+          $newDir = Join-Path $env:APP_ROOT "app-$env:CANDIDATE_VERSION"
+          $done = $false
+          foreach ($i in 1..60) {
+            Start-Sleep -Seconds 5
+            $new = Get-Content $log | Select-Object -Skip $before
+            if ($new -match 'updater\.windows\.downloaded') { $done = $true; break }
+            if ($new -match 'updater\.windows\.error') { break }
+          }
+          Get-Content $log | Select-Object -Skip $before | Select-String 'updater\.' | ForEach-Object { $_.Line }
+          taskkill /IM browser-use-desktop.exe /T /F | Out-Null
+          Start-Sleep -Seconds 10
+          Copy-Item $log t/logs/app-2-update-run-0.0.31.log
+          Get-ChildItem $env:APP_ROOT | Format-Table Name
+          if (-not $done) { Write-Error 'v0.0.31 did not log updater.windows.downloaded within 5 minutes'; exit 1 }
+          if (-not (Test-Path (Join-Path $newDir 'browser-use-desktop.exe'))) { Write-Error "Squirrel did not install $newDir"; exit 1 }
+          exit 0
+
+      - name: Remove the feed redirect
+        if: always()
+        run: |
+          $hosts = "$env:SystemRoot\System32\drivers\etc\hosts"
+          (Get-Content $hosts) | Where-Object { $_ -notmatch '127\.0\.0\.1 github\.com' } | Set-Content $hosts
+          ipconfig /flushdns | Out-Null
+          exit 0
+
+      - name: Start the updated app and check the profile data
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $log = Join-Path $env:PROFILE_DIR 'logs/app.log'
+          $before = (Get-Content $log).Count
+          $stub = Join-Path $env:APP_ROOT 'browser-use-desktop.exe'
+          if (-not (Test-Path $stub)) { Write-Error "No Squirrel start executable at $stub"; exit 1 }
+          Start-Process -FilePath $stub
+          Start-Sleep -Seconds 40
+          $new = (Get-Content $log | Select-Object -Skip $before) -join "`n"
+          $running = Get-Process browser-use-desktop -ErrorAction SilentlyContinue | Select-Object -First 1
+          "Running executable: $($running.Path)"
+          taskkill /IM browser-use-desktop.exe /T /F | Out-Null
+          Start-Sleep -Seconds 5
+          Copy-Item $log t/logs/app-3-after-update.log
+          $new -split "`n" | Select-String 'updater\.init\.start|SessionDb\.open|loadPersistedSessions|did-finish-load|"level":"error"' | ForEach-Object { $_.Line }
+          if (-not $running -or $running.Path -notmatch [regex]::Escape("app-$env:CANDIDATE_VERSION")) { Write-Error "The start executable did not run app-$env:CANDIDATE_VERSION"; exit 1 }
+          if ($new -notmatch "updater\.init\.start.*`"version`":`"$([regex]::Escape($env:CANDIDATE_VERSION))`"") { Write-Error 'The updated app did not log the candidate version'; exit 1 }
+          if ($new -notmatch 'did-finish-load' -or $new -match 'uncaughtException|render-process-gone|did-fail-load') { Write-Error 'The updated app did not load its first window'; exit 1 }
+          @'
+          import sqlite3, sys
+          c = sqlite3.connect(sys.argv[1])
+          rows = c.execute("select id,prompt,status from sessions").fetchall()
+          print("after update: user_version", c.execute("pragma user_version").fetchone()[0], "integrity", c.execute("pragma integrity_check").fetchone()[0], "rows", rows)
+          assert c.execute("pragma integrity_check").fetchone()[0] == "ok", "integrity_check failed"
+          assert rows == [("fx-marker-1", "marker prompt 0.0.31", "stopped")], "marker row changed"
+          '@ | Set-Content t/check.py
+          python -I t/check.py (Join-Path $env:PROFILE_DIR 'sessions.db')
+          if ($LASTEXITCODE) { Write-Error 'The database check failed'; exit 1 }
+          $hash = (Get-FileHash (Join-Path $env:PROFILE_DIR 'account.json') -Algorithm SHA256).Hash
+          $old = (Get-Content t/account.sha256).Trim()
+          "account.json sha256 before: $old after: $hash"
+          if ($hash -ne $old) { Write-Error 'account.json changed during the update'; exit 1 }
+          "PASS: v0.0.31 updated to $env:CANDIDATE_VERSION, and the profile data is intact"
+          exit 0
+
+      - name: Collect logs
+        if: always()
+        run: |
+          Copy-Item (Join-Path $env:LOCALAPPDATA 'browser_use_desktop/*.log') t/logs/ -ErrorAction SilentlyContinue
+          Copy-Item (Join-Path $env:LOCALAPPDATA 'SquirrelTemp/*.log') t/logs/ -ErrorAction SilentlyContinue
+          exit 0
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: windows-update-test-logs
+          path: t/logs
