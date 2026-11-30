@@ -10,33 +10,43 @@ updates:
       timezone: America/Los_Angeles
     open-pull-requests-limit: 5
     groups:
-      electron:
+      security:
+        applies-to: security-updates
         patterns:
-          - 'electron'
-          - '@electron/*'
-          - '@electron-forge/*'
-      react:
+          - '*'
+      minor-and-patch:
+        applies-to: version-updates
         patterns:
-          - 'react'
-          - 'react-dom'
-          - '@types/react*'
-      testing:
-        patterns:
-          - 'vitest'
-          - '@vitest/*'
-          - '@playwright/*'
-          - '@testing-library/*'
-      eslint:
-        patterns:
-          - 'eslint*'
-          - '@typescript-eslint/*'
+          - '*'
+        update-types:
+          - minor
+          - patch
     ignore:
       # Typescript 4.5 is pinned intentionally — upgrade is a scoped project
       - dependency-name: 'typescript'
+
+  # The harnessless CLI keeps its own npm lockfile
+  - package-ecosystem: npm
+    directory: /app/harnessless
+    schedule:
+      interval: weekly
+    groups:
+      security:
+        applies-to: security-updates
+        patterns:
+          - '*'
+      all:
+        applies-to: version-updates
+        patterns:
+          - '*'
 
   # GitHub Actions versions
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: monthly
+      interval: weekly
     open-pull-requests-limit: 3
+    groups:
+      actions:
+        patterns:
+          - '*'

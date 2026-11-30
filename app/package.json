@@ -18,14 +18,14 @@
   "private": true,
   "resolutions": {
     "@tootallnate/once": "3.0.1",
-    "@xmldom/xmldom": "0.8.13",
-    "protobufjs": "7.5.5",
-    "tar": "7.5.13",
-    "tmp": "0.2.5",
-    "vite": "6.4.2"
+    "@xmldom/xmldom": "0.8.15",
+    "protobufjs": "7.6.6",
+    "tar": "7.5.24",
+    "tmp": "0.2.7",
+    "vite": "6.4.6"
   },
   "overrides": {
-    "protobufjs": "7.5.5"
+    "protobufjs": "7.6.6"
   },
   "scripts": {
     "start": "electron-forge start",
@@ -89,7 +89,7 @@
     "@typescript-eslint/parser": "^8.58.2",
     "@vitejs/plugin-react": "^5.2.0",
     "@vitest/coverage-v8": "^4.1.4",
-    "electron": "41.2.1",
+    "electron": "41.10.7",
     "eslint": "^10.2.1",
     "eslint-plugin-import-x": "^4.0.0",
     "eslint-plugin-react-hooks": "^7.1.1",
