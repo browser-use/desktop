@@ -393,6 +393,9 @@ export function registerOnboardingHandlers(deps: OnboardingHandlerDeps): void {
       body: 'Notifications are on — you\u2019ll hear from your agents here.',
       silent: false,
     });
+    notif.on('failed', (_event, error) => {
+      mainLogger.warn('onboardingHandlers.requestNotifications.failed', { error });
+    });
     notif.show();
     mainLogger.info('onboardingHandlers.requestNotifications.shown');
     return { supported: true };

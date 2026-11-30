@@ -104,7 +104,7 @@ details, see [`docs/AGENT_LOCAL_RUNBOOK.md`](docs/AGENT_LOCAL_RUNBOOK.md).
 
 ## Tech stack
 
-- **Electron 41** — Chromium, context isolation, renderer sandbox
+- **Electron 42** — Chromium, context isolation, renderer sandbox
 - **React 19** — Vite 5 renderer bundles
 - **TypeScript 5.4**
 - **SQLite** (better-sqlite3) — session and conversation persistence
