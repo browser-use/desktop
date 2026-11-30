@@ -150,13 +150,13 @@ jobs:
           Start-Process -FilePath $stub
           Start-Sleep -Seconds 40
           $new = (Get-Content $log | Select-Object -Skip $before) -join "`n"
-          $running = Get-Process browser-use-desktop -ErrorAction SilentlyContinue | Select-Object -First 1
-          "Running executable: $($running.Path)"
+          $runningPath = "$((Get-Process browser-use-desktop -ErrorAction SilentlyContinue | Select-Object -First 1).Path)"
+          "Running executable: $runningPath"
           taskkill /IM browser-use-desktop.exe /T /F | Out-Null
           Start-Sleep -Seconds 5
           Copy-Item $log t/logs/app-3-after-update.log
           $new -split "`n" | Select-String 'updater\.init\.start|SessionDb\.open|loadPersistedSessions|did-finish-load|"level":"error"' | ForEach-Object { $_.Line }
-          if (-not $running -or $running.Path -notmatch [regex]::Escape("app-$env:CANDIDATE_VERSION")) { Write-Error "The start executable did not run app-$env:CANDIDATE_VERSION"; exit 1 }
+          if ($runningPath -notmatch [regex]::Escape("app-$env:CANDIDATE_VERSION")) { Write-Error "The start executable did not run app-$env:CANDIDATE_VERSION"; exit 1 }
           if ($new -notmatch "updater\.init\.start.*`"version`":`"$([regex]::Escape($env:CANDIDATE_VERSION))`"") { Write-Error 'The updated app did not log the candidate version'; exit 1 }
           if ($new -notmatch 'did-finish-load' -or $new -match 'uncaughtException|render-process-gone|did-fail-load') { Write-Error 'The updated app did not load its first window'; exit 1 }
           @'
