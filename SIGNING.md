@@ -9,7 +9,7 @@ signed and notarized DMG for Intel (x86_64) and Apple Silicon (arm64).
 
 - A **paid Apple Developer account** ($99/year) at https://developer.apple.com
 - A Mac with Xcode command-line tools installed (`xcode-select --install`)
-- The repo checked out locally with Node 20 and Python 3.11 available
+- The repo checked out locally with Node 22.12 and Python 3.11 available
 
 ---
 

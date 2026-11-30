@@ -71,6 +71,9 @@ export function createOnboardingWindow(): BrowserWindow {
       url: win.webContents.getURL(),
     });
   });
+  win.webContents.on('render-process-gone', (_e, details) => {
+    mainLogger.error('onboardingWindow.render-process-gone', { reason: details.reason, exitCode: details.exitCode });
+  });
   win.webContents.on('console-message', (_e, level, message, line, source) => {
     rendererLogger.info('renderer.console', { window: 'onboarding', level, source, line, message });
   });
