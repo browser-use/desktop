@@ -54,6 +54,9 @@ on:
 # independent assets to the same release concurrently, while duplicate jobs for
 # the same platform/tag still queue instead of overwriting each other.
 
+permissions:
+  contents: read
+
 env:
   NODE_VERSION: '22'
 
@@ -69,13 +72,13 @@ jobs:
       previous_tag: ${{ steps.metadata.outputs.previous_tag }}
       prerelease: ${{ steps.metadata.outputs.prerelease }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           # Full history and tags make the previous-tag choice explicit and
           # stable instead of relying on GitHub's implicit previous release.
           fetch-depth: 0
 
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: ${{ env.NODE_VERSION }}
 
@@ -103,13 +106,13 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           # Keep full history in release jobs so packaging and diagnostics
           # have complete tag metadata available.
           fetch-depth: 0
 
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: ${{ env.NODE_VERSION }}
 
@@ -226,9 +229,11 @@ jobs:
       - name: Validate package version for tag releases
         if: startsWith(github.ref, 'refs/tags/')
         shell: bash
+        env:
+          RELEASE_TAG: ${{ needs.release-metadata.outputs.tag }}
         run: |
           set -euo pipefail
-          tag="${{ needs.release-metadata.outputs.tag }}"
+          tag="$RELEASE_TAG"
           tag_version="${tag#v}"
           package_version="$(node -p "require('./app/package.json').version")"
           if [[ "$tag_version" != "$package_version" ]]; then
@@ -330,7 +335,7 @@ jobs:
       # Backup path: the raw DMG/zip/feed stay available as a workflow
       # artifact for 14 days regardless of what happens to the Release page.
       - name: Upload DMG artifact (backup)
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: agentic-browser-${{ github.sha }}
           path: |
@@ -348,7 +353,7 @@ jobs:
         run: node .github/scripts/generate-release-notes.mjs
 
       - name: Publish GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
         with:
           tag_name: ${{ needs.release-metadata.outputs.tag }}
           name: ${{ needs.release-metadata.outputs.release_name }}
@@ -431,11 +436,11 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           fetch-depth: 0
 
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: yarn
@@ -452,8 +457,10 @@ jobs:
       - name: Validate package version for tag releases
         if: startsWith(github.ref, 'refs/tags/')
         shell: pwsh
+        env:
+          RELEASE_TAG: ${{ needs.release-metadata.outputs.tag }}
         run: |
-          $tag = '${{ needs.release-metadata.outputs.tag }}'
+          $tag = $env:RELEASE_TAG
           $tagVersion = $tag.TrimStart('v')
           $packageVersion = node -p "require('./app/package.json').version"
           if ($tagVersion -ne $packageVersion) {
@@ -496,7 +503,7 @@ jobs:
           Get-ChildItem $assetDir | Format-Table -AutoSize
 
       - name: Upload Windows artifact (backup)
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows-squirrel-${{ github.sha }}
           path: release-assets-windows/*
@@ -511,7 +518,7 @@ jobs:
         run: node .github/scripts/generate-release-notes.mjs
 
       - name: Publish GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
         with:
           tag_name: ${{ needs.release-metadata.outputs.tag }}
           name: ${{ needs.release-metadata.outputs.release_name }}
@@ -581,16 +588,18 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           fetch-depth: 0
 
       - name: Validate package version for tag releases
         if: startsWith(github.ref, 'refs/tags/')
         shell: bash
+        env:
+          RELEASE_TAG: ${{ needs.release-metadata.outputs.tag }}
         run: |
           set -euo pipefail
-          tag="${{ needs.release-metadata.outputs.tag }}"
+          tag="$RELEASE_TAG"
           tag_version="${tag#v}"
           package_version="$(node -p "require('./app/package.json').version")"
           if [[ "$tag_version" != "$package_version" ]]; then
@@ -628,7 +637,7 @@ jobs:
           ls -la linux-release-assets
 
       - name: Upload Linux artifact (backup)
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: linux-packages-${{ github.sha }}
           path: |
@@ -644,7 +653,7 @@ jobs:
         run: node .github/scripts/generate-release-notes.mjs
 
       - name: Publish GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
         with:
           tag_name: ${{ needs.release-metadata.outputs.tag }}
           name: ${{ needs.release-metadata.outputs.release_name }}
